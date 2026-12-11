@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f8b8d">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>مهامي</title>
+<meta name="claude:search" content="تطبيق مهام بسيط للموبايل بالعربي. تضيف مهمة، تعلّم عليها إذا خلصت، وتشوف نسبة الإنجاز. فيه فلاتر للكل والمتبقية والمنجزة. شكله مثل تطبيقات قائمة المهام (To-Do) ويدعم الوضع الداكن.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+:root { color-scheme: light; padding-top: env(safe-area-inset-top, 0px); }
+body { margin: 0; }
+
+/* Layout: one-column phone app. Header with progress ring, filter tabs, task list, add bar fixed to the bottom. */
+:root {
+  --bg: #eef2f5;
+  --surface: #ffffff;
+  --fg: #14212b;
+  --muted: #5d6e7b;
+  --line: #d9e1e7;
+  --accent: #0f8b8d;
+  --accent-fg: #ffffff;
+  --accent-soft: #dff1f1;
+  --danger: #c4402f;
+  --font: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e171d;
+    --surface: #17232b;
+    --fg: #e8eef2;
+    --muted: #93a5b1;
+    --line: #26353f;
+    --accent: #3dbfc1;
+    --accent-fg: #07181a;
+    --accent-soft: #15383a;
+    --danger: #ef7a69;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e171d;
+  --surface: #17232b;
+  --fg: #e8eef2;
+  --muted: #93a5b1;
+  --line: #26353f;
+  --accent: #3dbfc1;
+  --accent-fg: #07181a;
+  --accent-soft: #15383a;
+  --danger: #ef7a69;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.5;
+  padding-block: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.app { max-width: 560px; margin: 0 auto; padding-block: 20px 110px; }
+
+header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+header h1 { margin: 0; font-size: 1.9rem; font-weight: 700; line-height: 1.2; }
+header .date { margin: 2px 0 0; color: var(--muted); font-size: 0.95rem; }
+.ring { position: relative; width: 64px; height: 64px; flex: none; }
+.ring svg { width: 64px; height: 64px; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 6; }
+.ring .track { stroke: var(--line); }
+.ring .bar { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .35s ease; }
+.ring span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.tabs { display: flex; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin-bottom: 16px; }
+.tabs button {
+  flex: 1; min-width: 0; border: 0; background: transparent; color: var(--muted);
+  font: inherit; font-weight: 500; padding: 9px 6px; border-radius: 9px; cursor: pointer;
+}
+.tabs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+
+.hint { margin: 0 0 12px; padding: 10px 12px; background: var(--accent-soft); border-radius: 10px; font-size: 0.9rem; color: var(--fg); }
+
+ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+li { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+li .check {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line);
+  background: transparent; cursor: pointer; display: grid; place-items: center; padding: 0; color: var(--accent-fg);
+}
+li.done .check { background: var(--accent); border-color: var(--accent); }
+li .check svg { width: 16px; height: 16px; opacity: 0; }
+li.done .check svg { opacity: 1; }
+li .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+li.done .text { color: var(--muted); text-decoration: line-through; }
+li .del { flex: none; border: 0; background: transparent; color: var(--muted); width: 36px; height: 36px; border-radius: 10px; cursor: pointer; display: grid; place-items: center; padding: 0; }
+li .del:hover { color: var(--danger); }
+li .del svg { width: 20px; height: 20px; }
+
+.empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+.clear { margin-top: 16px; width: 100%; border: 1px dashed var(--line); background: transparent; color: var(--muted); font: inherit; padding: 10px; border-radius: 12px; cursor: pointer; }
+.clear[hidden] { display: none; }
+
+.addbar {
+  position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg);
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.addbar form { max-width: 560px; margin: 0 auto; display: flex; gap: 8px; }
+.addbar input {
+  flex: 1; min-width: 0; font: inherit; color: var(--fg); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+}
+.addbar input::placeholder { color: var(--muted); }
+.addbar button { flex: none; font: inherit; font-weight: 600; border: 0; border-radius: 12px; padding: 0 20px; background: var(--accent); color: var(--accent-fg); cursor: pointer; }
+
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .ring .bar { transition: none; } }
+</style>
+</head>
+<body>
+
+<div class="app" dir="rtl" lang="ar">
+  <header>
+    <div>
+      <h1>مهامي</h1>
+      <p class="date" id="date"></p>
+    </div>
+    <div class="ring" aria-label="نسبة الإنجاز">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle class="track" cx="32" cy="32" r="26"></circle>
+        <circle class="bar" id="bar" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
+      </svg>
+      <span id="pct">0%</span>
+    </div>
+  </header>
+
+  <div class="tabs" role="group" aria-label="تصفية المهام">
+    <button type="button" data-f="all" aria-pressed="true" id="t-all">الكل</button>
+    <button type="button" data-f="open" aria-pressed="false" id="t-open">المتبقية</button>
+    <button type="button" data-f="done" aria-pressed="false" id="t-done">المنجزة</button>
+  </div>
+
+  <p class="hint" id="hint" hidden>هذي مهام تجريبية. امسحها وضيف مهامك.</p>
+  <ul id="list"></ul>
+  <p class="empty" id="empty" hidden></p>
+  <button type="button" class="clear" id="clear" hidden>مسح المنجزة</button>
+</div>
+
+<div class="addbar" dir="rtl">
+  <form id="form" autocomplete="off">
+    <input id="input" type="text" placeholder="شنو تريد تسوي؟" aria-label="مهمة جديدة" maxlength="200">
+    <button type="submit" id="add">إضافة</button>
+  </form>
+</div>
+
+<script>
+(function () {
+  var KEY = 'mahami-tasks-v1';
+  var tasks = [];
+  var filter = 'all';
+  var sample = false;
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) { tasks = JSON.parse(raw); return; }
+    } catch (e) {}
+    sample = true;
+    tasks = [
+      { id: 1, text: 'اشتري خبز وحليب', done: false },
+      { id: 2, text: 'اتصل بالوالدة', done: true },
+      { id: 3, text: 'خلّص تمارين اليوم', done: false }
+    ];
+  }
+  function save() {
+    sample = false;
+    try { localStorage.setItem(KEY, JSON.stringify(tasks)); } catch (e) {}
+  }
+
+  var list = document.getElementById('list');
+  var empty = document.getElementById('empty');
+  var clearBtn = document.getElementById('clear');
+  var hint = document.getElementById('hint');
+  var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>';
+
+  function render() {
+    var done = tasks.filter(function (t) { return t.done; }).length;
+    var pct = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+    document.getElementById('pct').textContent = pct + '%';
+    document.getElementById('bar').style.strokeDashoffset = 163.36 * (1 - pct / 100);
+
+    var shown = tasks.filter(function (t) {
+      return filter === 'all' || (filter === 'done' ? t.done : !t.done);
+    });
+    list.textContent = '';
+    shown.forEach(function (t) {
+      var li = document.createElement('li');
+      if (t.done) li.className = 'done';
+
+      var c = document.createElement('button');
+      c.className = 'check'; c.type = 'button'; c.innerHTML = CHECK;
+      c.setAttribute('aria-label', t.done ? 'رجّعها للمتبقية' : 'علّم انها خلصت');
+      c.addEventListener('click', function () { t.done = !t.done; save(); render(); });
+
+      var s = document.createElement('span');
+      s.className = 'text'; s.textContent = t.text;
+
+      var d = document.createElement('button');
+      d.className = 'del'; d.type = 'button'; d.innerHTML = TRASH;
+      d.setAttribute('aria-label', 'احذف المهمة');
+      d.addEventListener('click', function () {
+        tasks = tasks.filter(function (x) { return x.id !== t.id; }); save(); render();
+      });
+
+      li.appendChild(c); li.appendChild(s); li.appendChild(d);
+      list.appendChild(li);
+    });
+
+    var msg = '';
+    if (!shown.length) {
+      if (!tasks.length) msg = 'ما عندك مهام. اكتب أول مهمة من الأسفل.';
+      else if (filter === 'done') msg = 'ما خلصت أي مهمة للحين.';
+      else if (filter === 'open') msg = 'خلصت كل مهامك. تسلم ايدك!';
+    }
+    empty.hidden = !msg; empty.textContent = msg;
+    clearBtn.hidden = !done;
+    hint.hidden = !sample;
+  }
+
+  document.getElementById('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var input = document.getElementById('input');
+    var v = input.value.trim();
+    if (!v) return;
+    if (sample) tasks = [];
+    tasks.unshift({ id: Date.now(), text: v, done: false });
+    input.value = '';
+    save(); render();
+  });
+
+  clearBtn.addEventListener('click', function () {
+    tasks = tasks.filter(function (t) { return !t.done; }); save(); render();
+  });
+
+  ['all', 'open', 'done'].forEach(function (f) {
+    document.getElementById('t-' + f).addEventListener('click', function () {
+      filter = f;
+      ['all', 'open', 'done'].forEach(function (k) {
+        document.getElementById('t-' + k).setAttribute('aria-pressed', String(k === f));
+      });
+      render();
+    });
+  });
+
+  try {
+    document.getElementById('date').textContent =
+      new Date().toLocaleDateString('ar-IQ', { weekday: 'long', day: 'numeric', month: 'long' });
+  } catch (e) {}
+
+  load(); render();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
